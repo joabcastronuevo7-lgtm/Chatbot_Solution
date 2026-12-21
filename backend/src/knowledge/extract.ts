@@ -1,4 +1,6 @@
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
+// PDF.js finds its worker by a runtime path, which Vercel leaves out of the deployment. This import ships it.
+import "pdfjs-dist/legacy/build/pdf.worker.mjs";
 import * as cheerio from "cheerio";
 import mammoth from "mammoth";
 import type { KnowledgeSourceType, ExtractedSection } from "./types.js";

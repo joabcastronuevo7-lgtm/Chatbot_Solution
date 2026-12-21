@@ -118,4 +118,6 @@ Local Capstone/ contains a 3m02 narrated demo, SRT, architecture PNG and six-pag
 ### Leads and website crawl · 2026-12-21
 Migration 006 applied to Supabase on 2026-12-21, before the code was pushed to personal main. Added POST /api/leads, the "Get updates" chat form, the Leads list in /admin with delete, a crawler that follows same-folder links, sample shop pages in web/public/sample-shop and a PDF price list (npm run seed:price-list). HTML extraction now keeps each heading with the text below it.
 
-Verified: all 36 backend tests, both type checks, web build, and Chrome on an in-memory database (consent required, lead saved, listed and deleted, 3 pages crawled, PDF indexed, both cited in answers, phone layout). Not verified: live Gemini answers for the sample shop and whether CRAWL_ALLOWED_ORIGINS is set in Vercel.
+Verified: all 36 backend tests, both type checks, web build, and Chrome on an in-memory database (consent required, lead saved, listed and deleted, 3 pages crawled, PDF indexed, both cited in answers, phone layout). CRAWL_ALLOWED_ORIGINS is set to the frontend origin in Vercel. The sample shop is crawled and active live (3 pages, 15 chunks), and live Gemini answered a returns question from it.
+
+PDF upload failed on Vercel with "Cannot extract readable text". PDF.js loads pdf.worker.mjs by a runtime path, so Vercel left it out of the deployment. extract.ts now imports the worker directly, covered by test/extract.test.ts.
