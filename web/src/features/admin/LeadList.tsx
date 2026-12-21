@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { Trash2 } from "lucide-react";
 import ConfirmDialog from "./ConfirmDialog";
 
 export type Lead = {
@@ -22,12 +21,12 @@ export default function LeadList({
   if (!leads.length)
     return (
       <p className="empty-inbox">
-        No leads yet. They appear here when a visitor chooses “Get updates” in
-        the chat.
+        No leads yet. They appear when a visitor chooses “Get updates” in the
+        chat.
       </p>
     );
   return (
-    <div className="lead-list">
+    <div className="admin-card lead-list">
       {target && (
         <ConfirmDialog
           title="Delete lead?"
@@ -52,7 +51,7 @@ export default function LeadList({
             <th scope="col">Interested in</th>
             <th scope="col">Added</th>
             <th scope="col">
-              <span className="lead-list__hidden">Actions</span>
+              <span className="admin-hidden">Actions</span>
             </th>
           </tr>
         </thead>
@@ -69,11 +68,10 @@ export default function LeadList({
               </td>
               <td>
                 <button
-                  className="ticket-delete"
+                  className="admin-danger"
                   onClick={() => setTarget(lead)}
                   aria-label={"Delete lead " + lead.name}
                 >
-                  <Trash2 size={15} aria-hidden="true" />
                   Delete
                 </button>
               </td>

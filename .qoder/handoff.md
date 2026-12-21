@@ -121,3 +121,8 @@ Migration 006 applied to Supabase on 2026-12-21, before the code was pushed to p
 Verified: all 36 backend tests, both type checks, web build, and Chrome on an in-memory database (consent required, lead saved, listed and deleted, 3 pages crawled, PDF indexed, both cited in answers, phone layout). CRAWL_ALLOWED_ORIGINS is set to the frontend origin in Vercel. The sample shop is crawled and active live (3 pages, 15 chunks), and live Gemini answered a returns question from it.
 
 PDF upload failed on Vercel with "Cannot extract readable text". PDF.js loads pdf.worker.mjs by a runtime path, so Vercel left it out of the deployment. extract.ts now imports the worker directly, covered by test/extract.test.ts.
+
+### Clean dashboard · 2026-12-21
+/admin now has a left menu in the Kalsada dark and gold theme (colors come from :root in styles.css) and one page each for Inbox, Leads, Knowledge and Chats (URL hash, so Back works). Same features and API as before. Sources are grouped into Drafts, Live and Archived. The extracted-text preview button was removed because the API never returned that text. No backend change. Web only: Admin.tsx, admin.css and features/admin.
+
+Verified in Chrome on an in-memory database: replies, resolve, clear, leads, crawl, PDF, activate, archive, chats, phone layout, text contrast of at least 4.5:1 and sign-out. tests-e2e/admin.mjs and the web build passed. If web/.env has live Supabase values, run admin.mjs with VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY set to empty.

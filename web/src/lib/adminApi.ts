@@ -118,8 +118,8 @@ function normalizeJob(value: unknown): KnowledgeJob {
     counters: {
       expectedChunks: number(counters.expectedChunks) ?? number(counters.expected_chunks) ?? number(item.expectedChunkCount) ?? number(item.expected_chunk_count),
       indexedChunks: number(counters.indexedChunks) ?? number(counters.indexed_chunks) ?? number(item.indexedChunkCount) ?? number(item.indexed_chunk_count),
-      processedChunks: number(counters.processedChunks) ?? number(counters.processed_chunks),
-      totalChunks: number(counters.totalChunks) ?? number(counters.total_chunks),
+      processedChunks: number(counters.processedChunks) ?? number(counters.processed_chunks) ?? number(item.processed_chunks),
+      totalChunks: number(counters.totalChunks) ?? number(counters.total_chunks) ?? number(item.total_chunks),
     },
     error: text(item.error) || text(item.failureMessage) || text(item.failure_message),
     retryable: typeof item.retryable === 'boolean' ? item.retryable : undefined,

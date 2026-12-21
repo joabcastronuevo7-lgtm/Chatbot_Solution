@@ -1,21 +1,41 @@
 import { supabase, useSupportUpdates } from "../lib/support";
 import { useCallback, useEffect, useState } from "react";
+import type { ReactNode } from "react";
+import { Link, useLocation } from "react-router-dom";
+import { Plus } from "lucide-react";
+import { Brand } from "../components/Layout";
 import AdminLogin from "../features/admin/AdminLogin";
+import Chats from "../features/admin/Chats";
 import ConfirmDialog from "../features/admin/ConfirmDialog";
-import VersionDrawer from "../features/admin/VersionDrawer";
+import KnowledgeList from "../features/admin/KnowledgeList";
+import LeadList, { type Lead } from "../features/admin/LeadList";
 import SourceForm from "../features/admin/SourceForm";
+import SupportInbox, { type Ticket } from "../features/admin/SupportInbox";
+import VersionDrawer from "../features/admin/VersionDrawer";
 import { adminRequest, listKnowledgeDocuments } from "../lib/adminApi";
 import type { KnowledgeDocument } from "../types/knowledge";
 import "./admin.css";
 
-import LeadList, { type Lead } from "../features/admin/LeadList";
-import SupportInbox, { type Ticket } from "../features/admin/SupportInbox";
+const OFFLINE = "Dashboard disconnected. Press Refresh to retry.";
+const PAGES = [
+  { id: "inbox", name: "Inbox" },
+  { id: "leads", name: "Leads" },
+  { id: "knowledge", name: "Knowledge" },
+  { id: "chats", name: "Chats" },
+];
+
+function reason(error: unknown) {
+  return error instanceof Error ? error.message : String(error);
+}
+
 export default function Admin() {
   const [token, login] = useState("");
+  const [email, setEmail] = useState("");
   useEffect(() => {
-    const sub = supabase?.auth.onAuthStateChange((_, session) =>
-      login(session?.access_token || ""),
-    );
+    const sub = supabase?.auth.onAuthStateChange((_, session) => {
+      login(session?.access_token || "");
+      setEmail(session?.user.email || "");
+    });
     return () => sub?.data.subscription.unsubscribe();
   }, []);
   return (
@@ -23,6 +43,7 @@ export default function Admin() {
       {token ? (
         <Workspace
           token={token}
+          email={email}
           logout={() => {
             login("");
             void supabase?.auth.signOut({ scope: "local" });
@@ -34,7 +55,41 @@ export default function Admin() {
     </div>
   );
 }
-function Workspace({ token, logout }: { token: string; logout: () => void }) {
+
+function Page({
+  title,
+  intro,
+  actions,
+  children,
+}: {
+  title: string;
+  intro: string;
+  actions?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <>
+      <header className="admin-page-head">
+        <h1>{title}</h1>
+        {actions}
+      </header>
+      <p className="admin-intro">{intro}</p>
+      {children}
+    </>
+  );
+}
+
+function Workspace({
+  token,
+  email,
+  logout,
+}: {
+  token: string;
+  email: string;
+  logout: () => void;
+}) {
+  const { hash } = useLocation();
+  const page = PAGES.find((p) => "#" + p.id === hash)?.id ?? "inbox";
   const [docs, setDocs] = useState<KnowledgeDocument[]>([]);
   const [data, setData] = useState<{
     actor: string;
@@ -49,31 +104,16 @@ function Workspace({ token, logout }: { token: string; logout: () => void }) {
     Ticket | { count: number; through: string }
   >();
   const [deleting, setDeleting] = useState(false);
-  const [feedback, setFeedback] = useState("");
-  const [sessions, setSessions] = useState<
-    { session_id: string; messages: number; latest: string }[]
-  >([]);
-  const [history, setHistory] = useState<{ role: string; content: string }[]>(
-    [],
-  );
-  async function inspect(path: string) {
-    try {
-      const records = await adminRequest(
-        "/api/admin/conversations" + path,
-        token,
-      );
-      if (path) setHistory(records as typeof history);
-      else setSessions(records as typeof sessions);
-    } catch (e) {
-      setNote(String(e));
-    }
-  }
   const [note, setNote] = useState("");
+  // Kept here so an unfinished reply survives a visit to another page.
+  const [selected, setSelected] = useState("");
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [form, setForm] = useState<"add" | "replace">();
   const [id, select] = useState<string>();
   const [job, setJob] = useState<string>();
   const [jobNote, setJobNote] = useState<string>();
   const doc = docs.find((x) => x.id === id);
+  const waiting = data?.tickets.filter((t) => t.status === "open").length;
   const refresh = useCallback(
     async (message: string) => {
       try {
@@ -84,7 +124,7 @@ function Workspace({ token, logout }: { token: string; logout: () => void }) {
         );
         setNote(message);
       } catch (e) {
-        setNote(String(e));
+        setNote(reason(e));
       }
     },
     [token],
@@ -92,13 +132,15 @@ function Workspace({ token, logout }: { token: string; logout: () => void }) {
   useEffect(() => {
     void refresh("");
   }, [refresh]);
+  useEffect(() => setNote(""), [page]);
   async function reloadInbox() {
     try {
       setData(
         (await adminRequest("/api/admin/dashboard", token)) as typeof data,
       );
+      setNote((current) => (current === OFFLINE ? "" : current));
     } catch {
-      setNote("Dashboard disconnected. Refresh to retry.");
+      setNote(OFFLINE);
     }
   }
   useSupportUpdates(!!data, reloadInbox);
@@ -109,6 +151,7 @@ function Workspace({ token, logout }: { token: string; logout: () => void }) {
       "id" in removal
         ? removal.id
         : "resolved?through=" + encodeURIComponent(removal.through);
+    let message;
     try {
       const result = (await adminRequest(
         "/api/admin/tickets/" + target,
@@ -117,30 +160,27 @@ function Workspace({ token, logout }: { token: string; logout: () => void }) {
           method: "DELETE",
         },
       )) as { deleted: number };
-      setFeedback(
-        `Deleted ${result.deleted} resolved ticket${result.deleted === 1 ? "" : "s"}.`,
-      );
+      message = `Deleted ${result.deleted} resolved ticket${result.deleted === 1 ? "" : "s"}.`;
     } catch (error) {
-      setFeedback(String(error));
-    } finally {
-      setRemoval(undefined);
-      await refresh("");
-      setDeleting(false);
+      message = reason(error);
     }
+    setRemoval(undefined);
+    await refresh(message);
+    setDeleting(false);
   }
   async function deleteLead(lead: Lead) {
     try {
       await adminRequest("/api/admin/leads/" + lead.id, token, {
         method: "DELETE",
       });
-      setFeedback("Lead deleted.");
+      setNote("Lead deleted.");
       await reloadInbox();
     } catch (error) {
-      setFeedback(String(error));
+      setNote(reason(error));
     }
   }
   async function action(ticket: Ticket, verb: string, body?: string) {
-    setFeedback("");
+    setNote("");
     try {
       await adminRequest(
         "/api/admin/tickets/" + ticket.id + "/" + verb,
@@ -150,156 +190,179 @@ function Workspace({ token, logout }: { token: string; logout: () => void }) {
       await reloadInbox();
       return true;
     } catch (e) {
-      setNote(String(e));
+      setNote(reason(e));
     }
   }
   return (
-    <main>
-      <header>
-        <strong>KALSADA / Operations</strong>
-        <button onClick={() => refresh("Updated")}>Refresh</button>
-        <button onClick={logout}>Sign out</button>
-      </header>
-      <p role="status">{note}</p>
-      {data && (
-        <>
-          <p>
-            {data.mode} · {data.messages} chat messages · {data.tickets.length}{" "}
-            recent tickets · {data.leads.length} lead{data.leads.length === 1 ? "" : "s"}
-          </p>
-          <div className="inbox-title">
-            <h1>Support inbox</h1>
-            <button
-              className="ticket-delete"
-              disabled={!data.resolvedCount || deleting}
-              onClick={() =>
-                setRemoval({
-                  count: data.resolvedCount,
-                  through: data.resolvedThrough,
-                })
-              }
+    <div className="admin-shell">
+      <aside className="admin-side">
+        <Brand />
+        <nav aria-label="Dashboard">
+          {PAGES.map((p) => (
+            <Link
+              key={p.id}
+              to={"#" + p.id}
+              aria-current={p.id === page ? "page" : undefined}
             >
-              Clear all resolved tickets ({data.resolvedCount})
-            </button>
-          </div>
-          {feedback && <p role="status">{feedback}</p>}
-          {removal && (
-            <ConfirmDialog
-              title={
-                "id" in removal
-                  ? "Delete resolved ticket?"
-                  : "Clear all resolved tickets?"
-              }
-              description={
-                ("id" in removal
-                  ? `Permanently delete “${removal.subject}” and its replies?`
-                  : `Permanently delete all ${removal.count} resolved tickets and their replies, including tickets outside this list?`) +
-                " Chatbot history is kept. This cannot be undone."
-              }
-              destructive
-              busy={deleting}
-              confirmLabel={
-                "id" in removal ? "Delete ticket" : "Clear all resolved tickets"
-              }
-              onCancel={() => setRemoval(undefined)}
-              onConfirm={deleteResolved}
-            />
-          )}
-          <SupportInbox
-            tickets={data.tickets}
-            actor={data.actor}
-            action={action}
-            remove={setRemoval}
-          />
-          <h2>Leads</h2>
-          <LeadList leads={data.leads} remove={deleteLead} />
-          <h2>Knowledge base</h2>
-          <button
-            onClick={() => {
-              select(undefined);
-              setForm("add");
-            }}
-          >
-            + Add source
-          </button>
-          {docs.map((d) => (
-            <article key={d.id}>
-              <strong>{d.title}</strong> · {d.canonicalKey} ·{" "}
-              {d.versionNumber ? "Active v" + d.versionNumber : d.status}
-              <div>
-                <button
-                  onClick={() => {
-                    select(d.id);
-                    setJob(undefined);
-                    setJobNote(undefined);
-                  }}
-                >
-                  Versions
-                </button>
-                <button
-                  onClick={() => {
-                    select(d.id);
-                    setForm("replace");
-                  }}
-                >
-                  Update
-                </button>
-              </div>
-            </article>
+              {p.name}
+              {p.id === "inbox" && !!waiting && (
+                <span className="admin-count">
+                  {waiting}
+                  <span className="admin-hidden"> waiting</span>
+                </span>
+              )}
+            </Link>
           ))}
-          <details
-            id="recent-chats"
-            onToggle={(e) => {
-              if (e.currentTarget.open) void inspect("");
-            }}
+        </nav>
+        <div className="admin-account">
+          {data && data.mode !== "rag" && (
+            <span className="admin-pill">Demo data</span>
+          )}
+          {email && <span className="admin-email">{email}</span>}
+          <button className="admin-link" onClick={() => refresh("Updated.")}>
+            Refresh
+          </button>
+          <button className="admin-link" onClick={logout}>
+            Sign out
+          </button>
+        </div>
+      </aside>
+      <main>
+        <p role="status" className="admin-note">
+          {note}
+        </p>
+        {!data ? (
+          !note && <p className="admin-intro">Loading…</p>
+        ) : page === "inbox" ? (
+          <Page
+            title="Inbox"
+            intro="Players who need a person land here. Your replies show up in their chat."
+            actions={
+              data.resolvedCount > 0 && (
+                <button
+                  className="admin-danger"
+                  disabled={deleting}
+                  onClick={() =>
+                    setRemoval({
+                      count: data.resolvedCount,
+                      through: data.resolvedThrough,
+                    })
+                  }
+                >
+                  Clear resolved ({data.resolvedCount})
+                </button>
+              )
+            }
           >
-            <summary>Recent conversations</summary>
-            {sessions.map((s) => (
+            <SupportInbox
+              tickets={data.tickets}
+              actor={data.actor}
+              action={action}
+              remove={setRemoval}
+              selected={selected}
+              setSelected={setSelected}
+              drafts={drafts}
+              setDrafts={setDrafts}
+            />
+          </Page>
+        ) : page === "leads" ? (
+          <Page
+            title="Leads"
+            intro="Visitors who left their email in the chat and agreed to be contacted."
+          >
+            <LeadList leads={data.leads} remove={deleteLead} />
+          </Page>
+        ) : page === "knowledge" ? (
+          <Page
+            title="Knowledge"
+            intro="The chatbot answers only from live sources. Add a file or website, then activate it."
+            actions={
               <button
-                key={s.session_id}
-                onClick={() => inspect("/" + s.session_id)}
+                className="admin-primary"
+                onClick={() => {
+                  select(undefined);
+                  setForm("add");
+                }}
               >
-                {new Date(s.latest).toLocaleString()} · {s.messages} messages
+                <Plus size={17} aria-hidden="true" />
+                Add source
               </button>
-            ))}
-            {history.map((m, i) => (
-              <p key={i}>
-                <strong>{m.role}</strong> {m.content}
-              </p>
-            ))}
-          </details>
-          {form ? (
-            <SourceForm
-              token={token}
-              documents={docs}
-              initialDocumentId={id}
-              mode={form}
-              onClose={() => {
-                select(undefined);
-                setForm(undefined);
+            }
+          >
+            <KnowledgeList
+              docs={docs}
+              openVersions={(d) => {
+                select(d.id);
+                setJob(undefined);
+                setJobNote(undefined);
               }}
-              onComplete={(r, d) => {
-                setForm(undefined);
-                select(r.document?.id || d);
-                setJob(r.jobId);
-                setJobNote(r.message);
-                void refresh(r.message || "Source saved");
+              update={(d) => {
+                select(d.id);
+                setForm("replace");
               }}
             />
-          ) : (
-            doc && (
-              <VersionDrawer
-                token={token}
-                document={doc}
-                initialJobId={job}
-                note={jobNote}
-                onClose={() => select(undefined)}
-                onChanged={refresh}
-              />
-            )
-          )}
-        </>
-      )}
-    </main>
+          </Page>
+        ) : (
+          <Page
+            title="Chats"
+            intro="The latest 100 conversations with the chatbot, newest first."
+          >
+            <Chats token={token} messages={data.messages} />
+          </Page>
+        )}
+        {removal && (
+          <ConfirmDialog
+            title={
+              "id" in removal
+                ? "Delete resolved ticket?"
+                : "Clear all resolved tickets?"
+            }
+            description={
+              ("id" in removal
+                ? `Permanently delete “${removal.subject}” and its replies?`
+                : `Permanently delete ${removal.count} resolved ticket${removal.count === 1 ? "" : "s"} with all replies, including any outside this list?`) +
+              " Chatbot history is kept. This cannot be undone."
+            }
+            destructive
+            busy={deleting}
+            confirmLabel={
+              "id" in removal ? "Delete ticket" : "Clear all resolved tickets"
+            }
+            onCancel={() => setRemoval(undefined)}
+            onConfirm={deleteResolved}
+          />
+        )}
+        {form ? (
+          <SourceForm
+            token={token}
+            documents={docs}
+            initialDocumentId={id}
+            mode={form}
+            onClose={() => {
+              select(undefined);
+              setForm(undefined);
+            }}
+            onComplete={(r, d) => {
+              setForm(undefined);
+              select(r.document?.id || d);
+              setJob(r.jobId);
+              setJobNote(r.message);
+              void refresh(r.message || "Source saved.");
+            }}
+          />
+        ) : (
+          doc && (
+            <VersionDrawer
+              token={token}
+              document={doc}
+              initialJobId={job}
+              note={jobNote}
+              onClose={() => select(undefined)}
+              onChanged={refresh}
+            />
+          )
+        )}
+      </main>
+    </div>
   );
 }

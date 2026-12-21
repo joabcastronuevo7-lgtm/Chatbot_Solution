@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import type { Dispatch, SetStateAction } from "react";
 import { Check, Inbox, Send, Trash2, Undo2 } from "lucide-react";
 
 export type Ticket = {
@@ -22,6 +23,10 @@ type Props = {
     body: string,
   ) => Promise<boolean | undefined>;
   remove: (ticket: Ticket) => void;
+  selected: string;
+  setSelected: (id: string) => void;
+  drafts: Record<string, string>;
+  setDrafts: Dispatch<SetStateAction<Record<string, string>>>;
 };
 
 function customer(t: Ticket) {
@@ -39,9 +44,11 @@ export default function SupportInbox({
   actor,
   action,
   remove,
+  selected,
+  setSelected,
+  drafts,
+  setDrafts,
 }: Props) {
-  const [selected, setSelected] = useState("");
-  const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const thread = useRef<HTMLDivElement>(null);
   const selectedRow = useRef<HTMLButtonElement>(null);
@@ -53,7 +60,7 @@ export default function SupportInbox({
 
   useEffect(() => {
     if (id) setSelected(id);
-  }, [id]);
+  }, [id, setSelected]);
   useEffect(() => {
     const row = selectedRow.current;
     const list = row?.parentElement;
@@ -72,7 +79,7 @@ export default function SupportInbox({
   if (!ticket)
     return (
       <p className="empty-inbox">
-        <Inbox /> No tickets yet.
+        <Inbox aria-hidden="true" /> No one is waiting for a person.
       </p>
     );
 
@@ -126,7 +133,7 @@ export default function SupportInbox({
                 " · " + new Date(ticket.activity).toLocaleString()}
             </div>
           </div>
-          <div>
+          <div className="admin-actions">
             {mine && (
               <button
                 disabled={busy}
@@ -147,7 +154,7 @@ export default function SupportInbox({
             )}
             {resolved && (
               <button
-                className="ticket-delete"
+                className="admin-danger"
                 disabled={busy}
                 onClick={() => remove(ticket)}
               >
@@ -225,7 +232,7 @@ export default function SupportInbox({
                 }
               }}
             />
-            <button disabled={busy || !draft.trim()}>
+            <button className="admin-primary" disabled={busy || !draft.trim()}>
               <Send size={16} />
               Send
             </button>

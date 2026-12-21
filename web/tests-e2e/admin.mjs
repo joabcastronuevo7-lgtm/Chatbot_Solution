@@ -49,7 +49,8 @@ try {
   });
   await p.fill("#admin-token", adminDevToken);
   await p.click("button[type=submit]");
-  await p.getByText("+ Add source").click();
+  await p.getByRole("link", { name: "Knowledge" }).click();
+  await p.getByRole("button", { name: "Add source" }).click();
   await p.fill("#source-title", "Policy");
   await p.fill("#canonical-key", "policy");
   await p.setInputFiles("#source-file", {
@@ -66,7 +67,7 @@ try {
     .last()
     .getByRole("button", { name: "Activate version", exact: true })
     .click();
-  await p.getByText("Active version v1").waitFor();
+  await p.getByText("Version 1 is live.").waitFor();
   console.log("Admin login, upload, indexing and activation passed");
 } finally {
   await browser?.close();
