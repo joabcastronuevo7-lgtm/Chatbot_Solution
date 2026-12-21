@@ -8,6 +8,7 @@ interface VersionDrawerProps {
   token: string;
   document: KnowledgeDocument;
   initialJobId?: string;
+  note?: string;
   onClose: () => void;
   onChanged: (message: string) => void;
 }
@@ -25,7 +26,7 @@ function dateLabel(value?: string) {
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
 }
 
-export default function VersionDrawer({ token, document, initialJobId, onClose, onChanged }: VersionDrawerProps) {
+export default function VersionDrawer({ token, document, initialJobId, note, onClose, onChanged }: VersionDrawerProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [versions, setVersions] = useState<KnowledgeVersion[]>([]);
   const [loading, setLoading] = useState(true);
@@ -132,6 +133,7 @@ export default function VersionDrawer({ token, document, initialJobId, onClose, 
         {document.conflict && <div className="admin-conflict" role="alert"><strong>Canonical-key conflict needs an admin decision</strong><p>{document.conflict}</p><span>No conflict has been resolved automatically.</span></div>}
         {jobId && <section className="admin-job" aria-labelledby="job-title">
           <div className="admin-section-heading"><div><span className="admin-eyebrow">Ingestion job</span><h3 id="job-title">{job ? `Job ${job.status}` : 'Loading job status…'}</h3></div>{job && <span className={`admin-status admin-status--${job.status}`}>{job.step || job.status}</span>}</div>
+          {note && jobId === initialJobId && <p role="status">{note}</p>}
           <div className="admin-safe-note"><strong>New version indexing — old version still active</strong><span>A failed or unfinished job never replaces the currently active version.</span></div>
           {job?.vectorMode === 'demo' && <span className="admin-mode-badge">Demo vector mode · not Qdrant</span>}
           {job && <dl className="admin-job__facts"><div><dt>Job ID</dt><dd><code>{job.id}</code></dd></div><div><dt>Current step</dt><dd>{job.step || 'Not reported'}</dd></div><div><dt>Processed</dt><dd>{job.counters?.processedChunks ?? '—'} / {job.counters?.totalChunks ?? '—'}</dd></div><div><dt>Indexed chunks</dt><dd>{job.counters?.indexedChunks ?? '—'} / {job.counters?.expectedChunks ?? '—'}</dd></div></dl>}

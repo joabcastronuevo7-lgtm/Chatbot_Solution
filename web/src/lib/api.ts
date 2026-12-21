@@ -163,6 +163,20 @@ export async function createTicket(
   return { id, state: String(ticket.status) };
 }
 
+/** Returns session credentials when the server had to start a new session. */
+export async function createLead(
+  lead: { name: string; email: string; interest: string },
+  credentials?: SessionCredentials,
+): Promise<SessionCredentials | undefined> {
+  const data = (await request("/api/leads", {
+    method: "POST",
+    body: JSON.stringify({ ...lead, consent: true, ...credentials }),
+  })) as Partial<SessionCredentials>;
+  return data.sessionId && data.sessionToken
+    ? { sessionId: data.sessionId, sessionToken: data.sessionToken }
+    : undefined;
+}
+
 export async function followUp(
   id: string,
   credentials: SessionCredentials,

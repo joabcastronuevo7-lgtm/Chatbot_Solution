@@ -8,6 +8,7 @@ import { adminRequest, listKnowledgeDocuments } from "../lib/adminApi";
 import type { KnowledgeDocument } from "../types/knowledge";
 import "./admin.css";
 
+import LeadList, { type Lead } from "../features/admin/LeadList";
 import SupportInbox, { type Ticket } from "../features/admin/SupportInbox";
 export default function Admin() {
   const [token, login] = useState("");
@@ -38,6 +39,7 @@ function Workspace({ token, logout }: { token: string; logout: () => void }) {
   const [data, setData] = useState<{
     actor: string;
     tickets: Ticket[];
+    leads: Lead[];
     resolvedCount: number;
     resolvedThrough: string;
     messages: number;
@@ -70,6 +72,7 @@ function Workspace({ token, logout }: { token: string; logout: () => void }) {
   const [form, setForm] = useState<"add" | "replace">();
   const [id, select] = useState<string>();
   const [job, setJob] = useState<string>();
+  const [jobNote, setJobNote] = useState<string>();
   const doc = docs.find((x) => x.id === id);
   const refresh = useCallback(
     async (message: string) => {
@@ -125,6 +128,17 @@ function Workspace({ token, logout }: { token: string; logout: () => void }) {
       setDeleting(false);
     }
   }
+  async function deleteLead(lead: Lead) {
+    try {
+      await adminRequest("/api/admin/leads/" + lead.id, token, {
+        method: "DELETE",
+      });
+      setFeedback("Lead deleted.");
+      await reloadInbox();
+    } catch (error) {
+      setFeedback(String(error));
+    }
+  }
   async function action(ticket: Ticket, verb: string, body?: string) {
     setFeedback("");
     try {
@@ -151,7 +165,7 @@ function Workspace({ token, logout }: { token: string; logout: () => void }) {
         <>
           <p>
             {data.mode} · {data.messages} chat messages · {data.tickets.length}{" "}
-            recent tickets
+            recent tickets · {data.leads.length} lead{data.leads.length === 1 ? "" : "s"}
           </p>
           <div className="inbox-title">
             <h1>Support inbox</h1>
@@ -197,6 +211,8 @@ function Workspace({ token, logout }: { token: string; logout: () => void }) {
             action={action}
             remove={setRemoval}
           />
+          <h2>Leads</h2>
+          <LeadList leads={data.leads} remove={deleteLead} />
           <h2>Knowledge base</h2>
           <button
             onClick={() => {
@@ -215,6 +231,7 @@ function Workspace({ token, logout }: { token: string; logout: () => void }) {
                   onClick={() => {
                     select(d.id);
                     setJob(undefined);
+                    setJobNote(undefined);
                   }}
                 >
                   Versions
@@ -265,6 +282,7 @@ function Workspace({ token, logout }: { token: string; logout: () => void }) {
                 setForm(undefined);
                 select(r.document?.id || d);
                 setJob(r.jobId);
+                setJobNote(r.message);
                 void refresh(r.message || "Source saved");
               }}
             />
@@ -274,6 +292,7 @@ function Workspace({ token, logout }: { token: string; logout: () => void }) {
                 token={token}
                 document={doc}
                 initialJobId={job}
+                note={jobNote}
                 onClose={() => select(undefined)}
                 onChanged={refresh}
               />

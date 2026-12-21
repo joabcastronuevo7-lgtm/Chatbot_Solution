@@ -1,0 +1,19 @@
+@import url("https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@800;900&family=DM+Sans:wght@400;500;700&display=swap");
+* { box-sizing: border-box; }
+body { margin: 0; background: #11110f; color: #f3efe5; font: 17px/1.65 "DM Sans", Arial, sans-serif; }
+header, main, footer { width: min(960px, 100% - 40px); margin-inline: auto; }
+header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 32px; padding: 24px 0; border-bottom: 1px solid #3b372d; }
+header strong { font: 900 30px/1 "Barlow Condensed", Impact, sans-serif; text-transform: uppercase; }
+nav { display: flex; flex-wrap: wrap; gap: 22px; }
+a { color: #f0c56a; }
+nav a { text-decoration: none; font-weight: 700; }
+nav a[aria-current] { text-decoration: underline; text-underline-offset: 7px; }
+.sample { margin: 24px 0 0; padding: 12px 16px; background: #d9aa4c; color: #171208; font-weight: 700; }
+h1, h2 { font-family: "Barlow Condensed", Impact, sans-serif; text-transform: uppercase; line-height: 1; }
+h1 { margin: 44px 0 14px; font-size: clamp(46px, 8vw, 80px); font-weight: 900; }
+h2 { margin: 0 0 8px; font-size: 30px; font-weight: 800; }
+main > p { max-width: 62ch; }
+.items { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr)); gap: 1px; margin: 34px 0; background: #3b372d; border: 1px solid #3b372d; }
+.items section { padding: 26px; background: #1c1b18; }
+.items p { margin: 0; color: #cfc9ba; }
+footer { padding: 26px 0 50px; color: #aaa69a; font-size: 15px; }

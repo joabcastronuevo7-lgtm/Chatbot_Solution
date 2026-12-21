@@ -369,6 +369,10 @@ h3 { line-height: 1.05; }
 .escalation-form > div button { background: none; }
 .escalation-form > label:not(.consent-row) { display: block; margin-bottom: 6px; color: var(--muted); font-size: 9px; }
 .escalation-form > textarea { width: 100%; min-height: 75px; resize: vertical; padding: 9px; border: 1px solid #4a453a; background: #121210; color: var(--text); font-size: 11px; }
+.lead-form { max-height: 75%; }
+.lead-form > input { width: 100%; min-height: 40px; margin-bottom: 10px; padding: 9px; border: 1px solid #4a453a; border-radius: 4px; background: #121210; color: var(--text); font-size: 12px; }
+.lead-form > .lead-form__error { margin: 0 0 9px; color: #f0b195; font-size: 11px; line-height: 1.5; }
+.chat-composer .escalate-button + .escalate-button { margin-left: 7px; }
 .consent-row { display: flex; align-items: flex-start; gap: 7px; margin: 9px 0; color: #b8b1a3; font-size: 9px; line-height: 1.5; }
 .consent-row input { accent-color: var(--gold); }
 .escalation-form .button { width: 100%; min-height: 39px; font-size: 10px; }

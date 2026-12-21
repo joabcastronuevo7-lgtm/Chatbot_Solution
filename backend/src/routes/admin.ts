@@ -9,7 +9,11 @@ import { HttpError } from "../middleware/errors.js";
 import { extractSource, normalizedContent } from "../knowledge/extract.js";
 import { createStorage } from "../knowledge/storage.js";
 import { advance, hash } from "../knowledge/indexer.js";
-import type { KnowledgeSourceType } from "../knowledge/types.js";
+import { crawlSite } from "../knowledge/crawl.js";
+import type {
+  ExtractedSection,
+  KnowledgeSourceType,
+} from "../knowledge/types.js";
 
 const limit = 10 * 1024 * 1024;
 const uuid = z.string().uuid();
@@ -98,35 +102,18 @@ export function adminRouter(c: AppConfig, db: Database) {
         : "website";
       if (!type) throw new HttpError(400, "FORMAT", "Unsupported format");
       let bytes = req.file?.buffer,
-        url = null;
+        url: string | null = null,
+        crawled: ExtractedSection[] | undefined,
+        message: string | undefined;
       if (!bytes) {
-        const u = new URL(z.string().url().parse(req.body?.url));
-        if (
-          u.protocol !== "https:" ||
-          u.username ||
-          u.password ||
-          !c.crawlAllowedOrigins.includes(u.origin)
-        )
-          throw new HttpError(400, "URL", "Use an approved HTTPS origin.");
-        url = u.href;
-        const page = await fetch(url, {
-          redirect: "manual",
-          signal: AbortSignal.timeout(8000),
-        });
-        if (
-          !page.ok ||
-          !page.body ||
-          !page.headers.get("content-type")?.startsWith("text/html")
-        )
-          throw new HttpError(400, "PAGE", "Expected an HTML page.");
-        const parts: Buffer[] = [];
-        let size = 0;
-        for await (const part of page.body) {
-          size += part.length;
-          if (size > limit) throw new HttpError(413, "SIZE", "Page too large");
-          parts.push(Buffer.from(part));
-        }
-        bytes = Buffer.concat(parts);
+        const site = await crawlSite(
+          z.string().url().parse(req.body?.url),
+          c.crawlAllowedOrigins,
+        );
+        url = site.pages[0]!.url;
+        crawled = site.sections;
+        message = `Pages read: ${site.pages.length}. Linked pages skipped: ${site.skipped}.`;
+        bytes = Buffer.from(JSON.stringify(site.pages));
       }
       if (
         !bytes.length ||
@@ -138,9 +125,13 @@ export function adminRouter(c: AppConfig, db: Database) {
           (bytes.includes(0) || bytes.toString().includes("\uFFFD")))
       )
         throw new HttpError(422, "FORMAT", "Invalid file content.");
-      const sections = await extractSource(bytes, type, url).catch(() => {
+      const sections =
+        crawled ??
+        (await extractSource(bytes, type, url).catch(() => {
+          throw new HttpError(422, "EXTRACT", "Cannot extract readable text.");
+        }));
+      if (!sections.length)
         throw new HttpError(422, "EXTRACT", "Cannot extract readable text.");
-      });
       const digest = hash(normalizedContent(sections)),
         key = id + "/" + vid;
       const result = await db.transaction(async (t) => {
@@ -193,7 +184,7 @@ export function adminRouter(c: AppConfig, db: Database) {
           "insert into ingestion_jobs(id,version_id,step,status) values($1,$2,'embed','queued')",
           [jid, vid],
         );
-        return { documentId: id, versionId: vid, jobId: jid };
+        return { documentId: id, versionId: vid, jobId: jid, message };
       });
       res.json({ ...result, document: { id } });
     },
@@ -293,8 +284,14 @@ export function adminRouter(c: AppConfig, db: Database) {
         from tickets t order by (status='resolved'),activity desc limit 50`,
       )
     ).rows;
+    const leads = (
+      await db.query(
+        "select id,name,email,interest,created_at from leads order by created_at desc limit 200",
+      )
+    ).rows;
     res.json({
       tickets,
+      leads,
       actor: res.locals.actor,
       mode: c.aiMode,
       ...(
@@ -329,6 +326,14 @@ export function adminRouter(c: AppConfig, db: Database) {
         )
       ).rows,
     );
+  });
+  r.delete("/leads/:id", async (req, res) => {
+    const result = await db.query("delete from leads where id=$1", [
+      uuid.parse(req.params.id),
+    ]);
+    if (!result.rowCount)
+      throw new HttpError(404, "LEAD_NOT_FOUND", "Lead not found.");
+    res.json({ deleted: 1 });
   });
   r.delete("/tickets/resolved", async (req, res) => {
     const through = z.string().datetime().parse(req.query.through);

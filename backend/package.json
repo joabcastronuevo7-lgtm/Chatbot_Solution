@@ -15,6 +15,7 @@
     "migrate": "tsx src/db/migrate-cli.ts",
     "seed": "tsx seed/seed.ts",
     "seed:handbook": "tsx seed/build-handbook.ts",
+    "seed:price-list": "tsx seed/build-price-list.ts",
     "ingest:worker": "tsx src/workers/ingest-cli.ts",
     "check:providers": "tsx scripts/check-providers.ts",
     "retire:worker": "tsx src/workers/retire-cli.ts"

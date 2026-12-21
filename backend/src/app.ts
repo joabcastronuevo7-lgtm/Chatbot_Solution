@@ -9,6 +9,7 @@ import { corsMiddleware, securityHeaders } from "./middleware/security.js";
 import { Providers } from "./providers/index.js";
 import { chatRouter } from "./routes/chat.js";
 import { healthRouter } from "./routes/health.js";
+import { leadsRouter } from "./routes/leads.js";
 import { ticketsRouter } from "./routes/tickets.js";
 
 export interface AppOptions {
@@ -40,6 +41,7 @@ export async function createApp(options: AppOptions): Promise<Express> {
     "/api/tickets",
     ticketsRouter(options.config, options.database, limiter),
   );
+  app.use("/api/leads", leadsRouter(options.config, options.database, limiter));
   app.use("/api/admin", adminRouter(options.config, options.database));
   app.use(notFoundHandler);
   app.use(errorHandler);

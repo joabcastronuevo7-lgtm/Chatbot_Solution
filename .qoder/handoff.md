@@ -111,3 +111,11 @@ Build Kalsada (GECO Solution 09): original Roblox game website + real RAG suppor
 
 
 
+
+### Capstone demo deliverables
+Local Capstone/ contains a 3m02 narrated demo, SRT, architecture PNG and six-page Word/PDF design. Recorded deployed rarity, sources, release date, explicit handoff, agent response, switching, resolution and version view with isolated test data. Temporary agent and session removed. Full MP4 decode passed and PDF pages visually checked. No new unsupported-answer fallback or upload test in this recording. No app changes or publication.
+
+### Leads and website crawl · 2026-12-21
+Migration 006 applied to Supabase on 2026-12-21, before the code was pushed to personal main. Added POST /api/leads, the "Get updates" chat form, the Leads list in /admin with delete, a crawler that follows same-folder links, sample shop pages in web/public/sample-shop and a PDF price list (npm run seed:price-list). HTML extraction now keeps each heading with the text below it.
+
+Verified: all 36 backend tests, both type checks, web build, and Chrome on an in-memory database (consent required, lead saved, listed and deleted, 3 pages crawled, PDF indexed, both cited in answers, phone layout). Not verified: live Gemini answers for the sample shop and whether CRAWL_ALLOWED_ORIGINS is set in Vercel.

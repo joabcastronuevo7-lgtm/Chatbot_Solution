@@ -27,6 +27,8 @@ export function extractHtml(html: string, citationUrl: string | null = null): Ex
   $("script, style, nav, footer, noscript, svg").remove();
   const sections: ExtractedSection[] = [];
   let heading: string | null = null;
+  // Keep a heading together with the text under it, so "PHP 500" is never stored without its product name.
+  let current: ExtractedSection | null = null;
   $("h1, h2, h3, h4, p, li").each((_index, element) => {
     const tag = element.tagName.toLowerCase();
     if (tag === "li" && $(element).find("p, h1, h2, h3, h4").length > 0) return;
@@ -34,9 +36,15 @@ export function extractHtml(html: string, citationUrl: string | null = null): Ex
     if (!text) return;
     if (/^h[1-4]$/.test(tag)) {
       heading = text;
+      current = null;
       return;
     }
-    sections.push({ text, page: null, section: heading, citationUrl });
+    if (current) {
+      current.text += `\n${text}`;
+      return;
+    }
+    current = { text: heading ? `${heading}\n${text}` : text, page: null, section: heading, citationUrl };
+    sections.push(current);
   });
   if (sections.length === 0) {
     const fallback = clean($("main").text() || $("body").text());

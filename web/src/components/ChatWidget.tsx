@@ -13,7 +13,9 @@ import {
   ExternalLink,
   LoaderCircle,
   ShieldCheck,
+  Mail,
 } from "lucide-react";
+import LeadForm from "./LeadForm";
 import { useChat } from "../features/chat/ChatContext";
 import {
   createTicket,
@@ -160,6 +162,8 @@ export default function ChatWidget() {
   const [error, setError] = useState<SupportApiError | null>(null);
   const [failedQuestion, setFailedQuestion] = useState("");
   const [showEscalation, setShowEscalation] = useState(false);
+  const [showLead, setShowLead] = useState(false);
+  const [leadNote, setLeadNote] = useState("");
   const [issue, setIssue] = useState("");
   const [consent, setConsent] = useState(false);
   const [ticketPending, setTicketPending] = useState(false);
@@ -221,7 +225,7 @@ export default function ChatWidget() {
         top: logRef.current.scrollHeight,
         behavior: "smooth",
       });
-  }, [messages, pending, error, ticketStatus, replies, isOpen, inSupport]);
+  }, [messages, pending, error, ticketStatus, replies, isOpen, inSupport, leadNote]);
 
   const handleClose = () => {
     closeChat();
@@ -246,6 +250,18 @@ export default function ChatWidget() {
   useEffect(() => {
     if (isOpen && ticketId) void loadReplies();
   }, [ticketId, isOpen]);
+  function rememberSession(next: { sessionId?: string; sessionToken?: string }) {
+    if (next.sessionId) setSessionId(next.sessionId);
+    if (next.sessionToken) setSessionToken(next.sessionToken);
+    try {
+      if (next.sessionId)
+        sessionStorage.setItem("kalsada.session", next.sessionId);
+      if (next.sessionToken)
+        sessionStorage.setItem("kalsada.sessionToken", next.sessionToken);
+    } catch {
+      /* Continue without persistence. */
+    }
+  }
   const send = async (question: string, retry = false) => {
     const clean = question.trim();
     if (!clean || pending) return;
@@ -270,6 +286,7 @@ export default function ChatWidget() {
         { id: crypto.randomUUID(), role: "user", content: clean },
       ]);
     setInput("");
+    setLeadNote("");
     setPending(true);
     setError(null);
     setFailedQuestion(clean);
@@ -278,22 +295,7 @@ export default function ChatWidget() {
         clean,
         sessionId && sessionToken ? { sessionId, sessionToken } : undefined,
       );
-      if (result.sessionId) {
-        setSessionId(result.sessionId);
-        try {
-          sessionStorage.setItem("kalsada.session", result.sessionId);
-        } catch {
-          /* Continue without persistence. */
-        }
-      }
-      if (result.sessionToken) {
-        setSessionToken(result.sessionToken);
-        try {
-          sessionStorage.setItem("kalsada.sessionToken", result.sessionToken);
-        } catch {
-          /* Continue without persistence. */
-        }
-      }
+      rememberSession(result);
       setMessages((current) => [
         ...current,
         {
@@ -625,6 +627,12 @@ export default function ChatWidget() {
                     <p>{reply.content}</p>
                   </div>
                 ))}
+                {leadNote && (
+                  <div className="ticket-status" role="status">
+                    <Mail size={18} aria-hidden="true" />
+                    <p>{leadNote}</p>
+                  </div>
+                )}
                 {messages.length === 1 && !inSupport && (
                   <div className="chat-suggestions">
                     <span>Try asking</span>
@@ -640,7 +648,21 @@ export default function ChatWidget() {
                   </div>
                 )}
               </div>
-              {showEscalation ? (
+              {showLead ? (
+                <LeadForm
+                  credentials={
+                    sessionId && sessionToken
+                      ? { sessionId, sessionToken }
+                      : undefined
+                  }
+                  onSession={rememberSession}
+                  onDone={(message) => {
+                    setLeadNote(message);
+                    setShowLead(false);
+                  }}
+                  onClose={() => setShowLead(false)}
+                />
+              ) : showEscalation ? (
                 <form className="escalation-form" onSubmit={escalate}>
                   <div>
                     <strong>Request human support</strong>
@@ -701,6 +723,15 @@ export default function ChatWidget() {
                   >
                     {inSupport ? <Bot size={16} aria-hidden="true" /> : <UserRound size={16} aria-hidden="true" />}
                     {inSupport ? "Back to chatbot" : ticketOpen ? "Resume human support" : "Human support"}
+                  </button>
+                  <button
+                    type="button"
+                    className="escalate-button"
+                    disabled={pending}
+                    onClick={() => setShowLead(true)}
+                  >
+                    <Mail size={16} aria-hidden="true" />
+                    Get updates
                   </button>
                   <div className="chat-input-row">
                     <textarea
