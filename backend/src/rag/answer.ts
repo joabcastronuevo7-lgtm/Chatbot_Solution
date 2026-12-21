@@ -76,7 +76,11 @@ export async function retrieve(db: Database, c: AppConfig, message: string) {
     if (!response.ok) throw Error();
     answer = (
       await response.json()
-    ).candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+    ).candidates?.[0]?.content?.parts
+      // Gemini can split one answer over several parts.
+      ?.map((part: { text?: string }) => part.text ?? "")
+      .join("")
+      .trim();
     if (!answer || answer.startsWith("UNKNOWN")) return fallback;
   }
   if (JSON.stringify(active) !== JSON.stringify(await snapshot()))

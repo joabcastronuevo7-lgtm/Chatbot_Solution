@@ -353,6 +353,11 @@
   justify-content: space-between;
   gap: 10px;
 }
+.inbox-row b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .inbox-state {
   color: var(--muted);
   font-size: 13px;
